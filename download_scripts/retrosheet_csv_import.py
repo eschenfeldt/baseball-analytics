@@ -155,7 +155,8 @@ def main():
         'fielding': ['gid', 'id'],
         'gameinfo': ['gid'],
         'pitching': ['gid', 'id'],
-        'teamstats': ['gid', 'team']
+        'teamstats': ['gid', 'team'],
+        'plays': ['gid', 'pn']
     }
 
     # skip very large files that shouldn't be imported yet
