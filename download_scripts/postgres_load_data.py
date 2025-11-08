@@ -183,12 +183,14 @@ def main():
         sh.setLevel(logging.INFO)
         logger.addHandler(sh)
 
-    # Get the user and password from the environment (rather than hardcoding it)
-    db_user = os.environ.get('DB_USER')
-    db_pass = os.environ.get('DB_PASS')
+    # Get the DB connection info from the environment (rather than hardcoding it)
+    db_user = os.environ.get('DB_USER', 'postgres')
+    db_pass = os.environ.get('DB_PASS', 'postgres')
+    db_host = os.environ.get('DB_HOST', 'localhost')
+    db_port = os.environ.get('DB_PORT', '5432')
 
-    # avoid putting passwords directly in code
-    connect_str = f'postgresql://{db_user}:{db_pass}@localhost:5432/baseball'
+    # avoid putting passwords directly in code; allow connection to remote/container DB
+    connect_str = f'postgresql://{db_user}:{db_pass}@{db_host}:{db_port}/baseball'
 
     # for distinction between engine.execute() and engine.connect().execute() see:
     # https://stackoverflow.com/questions/34322471/sqlalchemy-engine-connection-and-session-difference#answer-42772654

@@ -1,0 +1,40 @@
+services:
+  app:
+    build: .
+    image: baseball-analytics:latest
+    container_name: baseball_analytics_app
+    # Use a named volume so downloads / data persist between container runs
+    volumes:
+      - baseball_data:/workspace/data
+    # Expose the project inside the container (optional); you can also mount the source
+    # from the host during development by uncommenting the bind mount below.
+      - ./:/workspace
+    working_dir: /workspace/download_scripts
+    # Default command runs the run_all_scripts.py to download, parse and wrangle data.
+    # It writes to /workspace/data which is a persistent named volume.
+    command: ["python", "./run_all_scripts.py", "--data-dir=/workspace/data"]
+    environment:
+      # Postgres connection info for future use (left unset here so you can override)
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_USER=postgres
+      - DB_PASS=postgres
+    depends_on:
+      - db
+
+  db:
+    image: postgres:15
+    container_name: baseball_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: baseball
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - '5435:5432'
+
+volumes:
+  baseball_data:
+  pgdata:
