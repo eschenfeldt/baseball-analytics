@@ -34,6 +34,9 @@ def get_parser():
     parser.add_argument("--log", dest="log_level", choices=['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'],
                         help="Set the logging level")
     parser.add_argument("--force", help="force re-download and re-extract even if unchanged", action='store_true')
+    parser.add_argument("--exclude", type=str,
+                        help="comma-separated list of filenames to exclude when extracting the zip (basenames)",
+                        default='plays.csv')
 
     return parser
 
@@ -47,7 +50,7 @@ def mk_dirs(data_dir):
     p_retrosheet_wrangled.mkdir(parents=True, exist_ok=True)
 
 
-def download_data(raw_csv_dir, force=False):
+def download_data(raw_csv_dir, force=False, exclude=None):
     """download and unzip retrosheet csvdownloads.zip
 
     Uses conditional HTTP requests (ETag / Last-Modified) and SHA256 checksum to
@@ -138,10 +141,20 @@ def download_data(raw_csv_dir, force=False):
         except Exception:
             logger.debug('Failed to write meta file; continuing')
 
-        # unzip it into the csv directory
+        # unzip it into the csv directory, optionally excluding some basenames
         try:
+            exclude_set = set()
+            if exclude:
+                exclude_set = {e.strip().lower() for e in exclude.split(',') if e.strip()}
+
             with zipfile.ZipFile(zip_filename, 'r') as zip_ref:
-                zip_ref.extractall('.')
+                for member in zip_ref.infolist():
+                    name = Path(member.filename).name.lower()
+                    if name in exclude_set:
+                        logger.info(f'Skipping extraction of {member.filename}')
+                        continue
+                    # extract the member into current directory (raw_csv_dir)
+                    zip_ref.extract(member, '.')
         except zipfile.BadZipFile:
             logger.error('Downloaded file is not a valid zip archive')
     finally:
@@ -178,7 +191,7 @@ def main():
     mk_dirs(data_dir)
 
     raw_csv_dir = (data_dir / 'retrosheet/raw/csv').resolve()
-    download_data(raw_csv_dir, force=args.force)
+    download_data(raw_csv_dir, force=args.force, exclude=args.exclude)
 
 
 if __name__ == '__main__':
