@@ -54,7 +54,7 @@ def download_data(raw_dir):
     os.chdir(raw_dir)
 
     # download most recent data dictionary (accurate for 2019)
-    url = 'http://www.seanlahman.com/files/database/readme2017.txt'
+    url = 'https://sabr.box.com/shared/static/pi5ojcu92gimw0oon0sidc0i2lkgs1r5.txt'
     dd_filename = '../readme2017.txt'
     if not Path(dd_filename).is_file():
         r = requests.get(url)

@@ -32,7 +32,7 @@ def get_parser():
     parser.add_argument("--start-year", type=int, help="start year", default='1955')
 
     # Retrosheet Data for 2019 became available in December 2019
-    parser.add_argument("--end-year", type=int, help="end year", default='2019')
+    parser.add_argument("--end-year", type=int, help="end year", default='2025')
 
     parser.add_argument("-v", "--verbose", help="verbose output", action="store_true")
     parser.add_argument("--log", dest="log_level", choices=['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'],
@@ -41,6 +41,10 @@ def get_parser():
     parser.add_argument("--run-cwevent", help="verbose output", action="store_true")
     parser.add_argument("--cwevent-fields", type=str, help="cwevent field specification",
                         default='-f 0,2,3,8,9,10,14,29,36-42,44,45,51,96 -x 1,2,5,8,11,13,14,45,50,55')
+
+    parser.add_argument("--file-glob", type=str,
+                        help="Comma-separated glob patterns to select raw files (applied per-year directory)",
+                        default='*.EV*,*.EVA,*.EVN,*.EV0,*.TXT,*.ROS,*.EBN')
 
     return parser
 
@@ -60,42 +64,58 @@ def check_for_retrosheet_parsers():
         raise FileNotFoundError('could not execute cwgame')
 
 
-def parse_event_files(raw_dir, parse_dir, parser, fields, start_year, end_year):
+def parse_event_files(raw_dir, parse_dir, parser, fields, start_year, end_year, file_glob_patterns=None):
     """Parse raw Retrosheet data"""
-    os.chdir(raw_dir)
+    # The raw data is organized by year under raw_dir/<year>/
+    # Build a per-year file list by looking inside the year directory. This
+    # handles the newer Retrosheet layout where each season has its own folder.
+    raw_dir = Path(raw_dir)
+
+    # normalize file glob patterns
+    if file_glob_patterns is None:
+        file_glob_patterns = ['*.EV*', '*.EVA', '*.EVN', '*.EV0', '*.TXT', '*.ROS', '*.EBN']
+    elif isinstance(file_glob_patterns, str):
+        file_glob_patterns = [p.strip() for p in file_glob_patterns.split(',') if p.strip()]
 
     for year in range(start_year, end_year + 1):
-        files = sorted(glob.glob(f'{year}*.EV*'))
+        year_dir = raw_dir.joinpath(str(year))
+        if not year_dir.exists():
+            logger.info(f'No raw directory for {year} at {year_dir}; skipping')
+            continue
+
+        # collect files matching whitelist glob patterns inside the year directory
+        files_set = set()
+        for pattern in file_glob_patterns:
+            for p in year_dir.glob(pattern):
+                if p.is_file():
+                    files_set.add(p.as_posix())
+
+        files = sorted(files_set)
+        if not files:
+            logger.info(f'No files to parse for {year} in {year_dir}; skipping')
+            continue
+
+        logger.info(f'{parser} parsing {len(files)} files for {year} ...')
+
+        cmd_base = [parser] + fields.split(' ')
+
+        out = f'{parse_dir.as_posix()}/{parser}{year}.csv'
         first = True
 
-        cmd = [parser]
-        cmd.extend(fields.split(' '))
-
-        logger.info(f'{parser} parsing {len(files)} teams for {year} ...')
-
         for file in files:
-            out = f'{parse_dir.as_posix()}/{parser}{year}.csv'
+            # for the first file in a year, request the csv header (-n) and pass -y
             if first:
-                # print csv header using -n
-                cmd.append('-n')
-                cmd.extend(['-y', str(year)])
-
-                cmd_full = cmd + [file]
+                cmd_full = cmd_base + ['-n', '-y', str(year), file]
                 logger.debug(f'{" ".join(cmd_full)}')
-
                 # overwrite existing file if it exists
-                with open(out, "w+") as outfile:
+                with open(out, 'w+') as outfile:
                     result = subprocess.run(cmd_full, shell=False, stdout=outfile, stderr=subprocess.DEVNULL)
                 first = False
-
-                # don't print csv header for subsequent teams in the same year
-                cmd.remove('-n')
             else:
-                cmd_full = cmd + [file]
+                cmd_full = cmd_base + [file]
                 logger.debug(f'{" ".join(cmd_full)}')
-
                 # append to existing file
-                with open(out, "a+") as outfile:
+                with open(out, 'a+') as outfile:
                     result = subprocess.run(cmd_full, shell=False, stdout=outfile, stderr=subprocess.DEVNULL)
 
 
@@ -132,7 +152,7 @@ def main():
 
     p_data = Path(args.data_dir).resolve()
 
-    p_data_raw = p_data.joinpath('retrosheet/raw/event/regular')
+    p_data_raw = p_data.joinpath('retrosheet/raw/seasons')
     p_data_parsed = p_data.joinpath('retrosheet/parsed')
     p_data_collected = p_data.joinpath('retrosheet/collected')
 

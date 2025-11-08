@@ -38,13 +38,13 @@ def main():
     start_year = f'--start-year={args.start_year}'
     end_year = f'--end-year={args.end_year}'
 
-    print('Running lahman_download:')
-    cmd = ['./lahman_download.py', '-v', '--log=INFO', data_dir]
-    run_cmd(cmd)
+    # print('Running lahman_download:')
+    # cmd = ['./lahman_download.py', '-v', '--log=INFO', data_dir]
+    # run_cmd(cmd)
 
-    print('Running lahman_wrangle:')
-    cmd = ['./lahman_wrangle.py', '-v', '--log=INFO', data_dir]
-    run_cmd(cmd)
+    # print('Running lahman_wrangle:')
+    # cmd = ['./lahman_wrangle.py', '-v', '--log=INFO', data_dir]
+    # run_cmd(cmd)
 
     print('Running retrosheet_download:')
     cmd = ['./retrosheet_download.py', '-v', '--log=INFO', data_dir]
